@@ -49,7 +49,27 @@ def main(argv, **full_settings):
     from django.conf import settings
     from django.core.management import execute_from_command_line
 
+    # Create a simple urls module using string references
+    import types
+    test_urls = types.ModuleType('test_urls')
+    test_urls.__dict__['urlpatterns'] = [
+        # These will be resolved after settings are configured
+    ]
+
+    full_settings['ROOT_URLCONF'] = test_urls
     settings.configure(**full_settings)
+    import django
+    django.setup()
+
+    # Now that settings are configured and apps are loaded, set up urls
+    from django.urls import path, include
+    from django.contrib import admin
+    test_urls.urlpatterns = [
+        path('admin/', admin.site.urls),
+        path('translation-sync/', include('translation_sync.urls')),
+        path('sampleapp/', include('cms.test_utils.project.sampleapp.urls')),
+        path('', include('cms.urls')),
+    ]
 
     # Run migrations
     execute_from_command_line(['manage.py', 'migrate', '--run-syncdb', '--noinput'])
@@ -130,6 +150,8 @@ if __name__ == "__main__":
         "cms",
         "menus",
         "sekizai",
+        "rest_framework",
+        "translation_sync",
     ] + PLUGIN_APPS
 
     MIGRATION_MODULES = {

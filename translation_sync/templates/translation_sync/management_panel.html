@@ -1,0 +1,134 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Translation Sync Management</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <link rel="stylesheet" href="{% static 'translation_sync/styles.css' %}">
+</head>
+<body>
+    <div id="translation-sync-app">
+        <div class="container">
+            <div class="header">
+                <h1>Translation Sync Management</h1>
+                <div>
+                    <button class="btn btn-secondary" @click="fetchPages()">Refresh</button>
+                </div>
+            </div>
+
+            <div class="filters">
+                <div class="filters-row">
+                    <div class="filter-group">
+                        <label>Source Language</label>
+                        <select v-model="sourceLanguage">
+                            <option value="">Select source language</option>
+                            <option v-for="lang in availableLanguages" :key="lang" :value="lang">{{ lang }}</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>Target Languages</label>
+                        <select v-model="targetLanguages" multiple size="5">
+                            <option v-for="lang in availableLanguages" :key="lang" :value="lang">{{ lang }}</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>&nbsp;</label>
+                        <button class="btn btn-success" @click="syncTranslations()" :disabled="syncLoading">
+                            <span v-if="syncLoading">Syncing...</span>
+                            <span v-else>Sync Selected Pages</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="loading" class="loading">Loading pages...</div>
+            
+            <table v-else class="pages-table">
+                <thead>
+                    <tr>
+                        <th><input type="checkbox" class="checkbox" @change="selectAllPages()" :checked="selectedPages.length === pages.length && pages.length > 0"></th>
+                        <th>Page Title</th>
+                        <th>Available Languages</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="page in pages" :key="page.id">
+                        <td><input type="checkbox" class="checkbox" @change="togglePageSelection(page.id)" :checked="selectedPages.includes(page.id)"></td>
+                        <td>{{ page.title }}</td>
+                        <td>
+                            <span v-for="lang in availableLanguages" :key="lang" class="language-badge" :class="{ 'available': page.languages.includes(lang), 'missing': !page.languages.includes(lang) }">
+                                {{ lang }}
+                            </span>
+                        </td>
+                        <td>
+                            <div v-for="targetLang in availableLanguages" :key="targetLang" v-if="targetLang !== sourceLanguage && sourceLanguage">
+                                <button class="btn btn-sm btn-primary" @click="copyTranslation(page.id, sourceLanguage, targetLang)">
+                                    Copy {{ sourceLanguage }} → {{ targetLang }}
+                                </button>
+                                <button class="btn btn-sm btn-secondary" @click="showDiff(page, sourceLanguage, targetLang)" v-if="page.languages.includes(sourceLanguage) && page.languages.includes(targetLang)">
+                                    Diff
+                                </button>
+                            </div>
+                            <span v-if="!sourceLanguage">Select source language first</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="logs-section" v-if="logs.length > 0">
+                <h2>Sync History</h2>
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Page</th>
+                            <th>Source → Target</th>
+                            <th>Fields</th>
+                            <th>Status</th>
+                            <th>User</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="log in logs" :key="log.id">
+                            <td>{{ log.created_at }}</td>
+                            <td>{{ log.page }}</td>
+                            <td>{{ log.source_language }} → {{ log.target_language }}</td>
+                            <td>{{ log.synchronized_fields.join(', ') }}</td>
+                            <td :class="{ 'log-success': log.success, 'log-error': !log.success }">
+                                {{ log.success ? 'Success' : 'Error' }}
+                            </td>
+                            <td>{{ log.created_by }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div v-if="diffModalVisible" class="diff-modal" @click.self="diffModalVisible = false">
+                <div class="diff-modal-content">
+                    <h2>Translation Differences: {{ selectedDiffPage?.title }}</h2>
+                    <p>Comparing {{ currentDiff?.source_language }} → {{ currentDiff?.target_language }}</p>
+                    <div v-for="diff in currentDiff?.differences" :key="diff.field" class="diff-item" :class="{ 'different': diff.different }">
+                        <div class="diff-field">{{ diff.field }}</div>
+                        <div class="diff-values">
+                            <div class="diff-value source">
+                                <div class="diff-value-label">{{ currentDiff?.source_language }}</div>
+                                <div>{{ diff.source }}</div>
+                            </div>
+                            <div class="diff-value target">
+                                <div class="diff-value-label">{{ currentDiff?.target_language }}</div>
+                                <div>{{ diff.target }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary" @click="diffModalVisible = false">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static 'translation_sync/app.js' %}"></script>
+</body>
+</html>

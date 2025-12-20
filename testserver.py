@@ -49,7 +49,54 @@ def main(argv, **full_settings):
     from django.conf import settings
     from django.core.management import execute_from_command_line
 
+    # Create a simple urls module using string references
+    import types
+    test_urls = types.ModuleType('test_urls')
+    test_urls.__dict__['urlpatterns'] = [
+        # These will be resolved after settings are configured
+    ]
+
+    full_settings['ROOT_URLCONF'] = test_urls
+
     settings.configure(**full_settings)
+    import django
+    django.setup()
+
+    # Now that settings are configured and apps are loaded, set up urls
+    from django.urls import path, include, re_path
+    from django.contrib import admin
+    from django.views.generic import TemplateView
+    from cms import views as cms_views
+    from cms.apphook_pool import apphook_pool
+    from cms.appresolver import get_app_patterns
+    from cms.constants import SLUG_REGEXP
+
+    # Create custom URL patterns that prioritize our routes
+    custom_urlpatterns = [
+        path('admin/', admin.site.urls),
+        path('translation-sync/', include('translation_sync.urls')),
+        path('translation-sync-panel/', TemplateView.as_view(template_name='translation_sync/management_panel.html'), name='translation_sync_management'),
+        path('sampleapp/', include('cms.test_utils.project.sampleapp.urls')),
+    ]
+
+    # Add CMS URL patterns
+    if apphook_pool.get_apphooks():
+        custom_urlpatterns.extend(get_app_patterns())
+    custom_urlpatterns.extend([
+        path('cms_login/', cms_views.login, name='cms_login'),
+        path('cms_wizard/', include('cms.wizards.urls')),
+    ])
+    # Only add CMS page patterns after our custom routes
+    if settings.APPEND_SLASH:
+        regexp = r'^(?P<slug>%s)/$' % SLUG_REGEXP
+    else:
+        regexp = r'^(?P<slug>%s)$' % SLUG_REGEXP
+    custom_urlpatterns.extend([
+        re_path(regexp, cms_views.details, name='pages-details-by-slug'),
+        path('', cms_views.details, {'slug': ''}, name='pages-root'),
+    ])
+
+    test_urls.urlpatterns = custom_urlpatterns
 
     # Run migrations
     execute_from_command_line(['manage.py', 'migrate', '--run-syncdb', '--noinput'])
@@ -130,6 +177,8 @@ if __name__ == "__main__":
         "cms",
         "menus",
         "sekizai",
+        "rest_framework",
+        "translation_sync",
     ] + PLUGIN_APPS
 
     MIGRATION_MODULES = {
@@ -266,7 +315,8 @@ if __name__ == "__main__":
                     "NAME": "django",
                     "BACKEND": "django.template.backends.django.DjangoTemplates",
                     "DIRS": [
-                        os.path.abspath(os.path.join(PROJECT_PATH, "project", "templates"))
+                        os.path.abspath(os.path.join(PROJECT_PATH, "project", "templates")),
+                        os.path.abspath(os.path.join(os.path.dirname(__file__), "translation_sync", "templates"))
                     ],
                     "OPTIONS": {
                         "debug": True,
@@ -305,7 +355,7 @@ if __name__ == "__main__":
             CMS_PLUGIN_CONTEXT_PROCESSORS=(),
             CMS_SITE_CHOICES_CACHE_KEY="CMS:site_choices",
             CMS_PAGE_CHOICES_CACHE_KEY="CMS:page_choices",
-            ROOT_URLCONF="cms.test_utils.project.urls",
+
             PASSWORD_HASHERS=("django.contrib.auth.hashers.MD5PasswordHasher",),
             TEST_RUNNER="django.test.runner.DiscoverRunner",
             MIGRATION_MODULES=MIGRATION_MODULES,

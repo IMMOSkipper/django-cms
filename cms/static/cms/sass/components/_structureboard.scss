@@ -294,6 +294,42 @@
             line-height: 44px;
             padding-inline-start: 20px;
         }
+    }
+
+    // 拖拽对齐线样式
+    @at-root .cms-alignment-line {
+        position: fixed;
+        background-color: #007bff;
+        z-index: 99999999;
+        pointer-events: none;
+        box-shadow: 0 0 10px #007bff;
+        opacity: 0.8;
+    }
+
+    // 放置区域高亮样式
+    @at-root .cms-highlight-area {
+        position: fixed;
+        background-color: rgba(40, 167, 69, 0.1);
+        border: 2px dashed #28a745;
+        border-radius: $border-radius-base;
+        z-index: 99999998;
+        pointer-events: none;
+    }
+
+    // 拖拽时高亮可放置区域
+    @at-root .cms-draggables.cms-droppable-highlight {
+        background-color: rgba(0, 123, 255, 0.05);
+        border: 2px dashed #007bff;
+        border-radius: $border-radius-base;
+        transition: background-color 0.2s ease;
+    }
+
+    // 活动放置区域
+    @at-root .cms-draggables.cms-droppable-active {
+        background-color: rgba(40, 167, 69, 0.1);
+        border: 2px solid #28a745;
+        border-radius: $border-radius-base;
+    }
         > .cms-draggables-root > .cms-add-plugin-placeholder {
             position: absolute;
             right: 0;

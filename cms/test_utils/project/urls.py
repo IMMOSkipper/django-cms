@@ -44,5 +44,6 @@ urlpatterns += i18n_patterns(
     re_path(r'^example/latest/$', latest_view),
     re_path(r'^plain_view/$', plain_view),
     re_path(r'^fancypolls/detail/([0-9]+)/$', fancy_poll_detail_view, name='fancy_poll_detail_view'),
+    re_path(r'^sample/', include('cms.test_utils.project.sampleapp.urls')),
     re_path(r'^', include('cms.urls')),
 )

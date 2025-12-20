@@ -727,6 +727,10 @@ class StructureBoard {
     _drag(elem = this.ui.sortables) {
         const that = this;
 
+        // 创建对齐线和高亮元素
+        let alignmentLine = $('<div class="cms-alignment-line"></div>').appendTo('body').hide();
+        let highlightArea = $('<div class="cms-highlight-area"></div>').appendTo('body').hide();
+
         elem
             .nestedSortable({
                 items: '> .cms-draggable:not(.cms-drag-disabled):not(.cms-draggable-disabled .cms-draggable)',
@@ -796,13 +800,91 @@ class StructureBoard {
                     });
                 },
 
+                sort: function(event, ui) {
+                    // 高亮放置区域
+                    $('.cms-draggables').addClass('cms-droppable-highlight');
+                    
+                    // 智能吸附效果 (10px 内自动吸附)
+                    const helperOffset = ui.helper.offset();
+                    const helperWidth = ui.helper.outerWidth();
+                    const helperHeight = ui.helper.outerHeight();
+                    
+                    // 遍历所有可拖拽项，检查是否需要吸附
+                    $('.cms-draggable:not(.cms-is-dragging)').each(function() {
+                        const $item = $(this);
+                        const itemOffset = $item.offset();
+                        const itemWidth = $item.outerWidth();
+                        const itemHeight = $item.outerHeight();
+                        
+                        // 水平吸附检测
+                        if (Math.abs(helperOffset.left - itemOffset.left) < 10) {
+                            ui.helper.offset({ left: itemOffset.left });
+                            // 显示水平对齐线
+                            alignmentLine.css({
+                                left: itemOffset.left,
+                                top: 0,
+                                width: 2,
+                                height: $(document).height(),
+                                display: 'block'
+                            });
+                        } else if (Math.abs(helperOffset.left + helperWidth - (itemOffset.left + itemWidth)) < 10) {
+                            ui.helper.offset({ left: itemOffset.left + itemWidth - helperWidth });
+                            alignmentLine.css({
+                                left: itemOffset.left + itemWidth,
+                                top: 0,
+                                width: 2,
+                                height: $(document).height(),
+                                display: 'block'
+                            });
+                        }
+                        
+                        // 垂直吸附检测
+                        if (Math.abs(helperOffset.top - itemOffset.top) < 10) {
+                            ui.helper.offset({ top: itemOffset.top });
+                            alignmentLine.css({
+                                top: itemOffset.top,
+                                left: 0,
+                                width: $(document).width(),
+                                height: 2,
+                                display: 'block'
+                            });
+                        } else if (Math.abs(helperOffset.top + helperHeight - (itemOffset.top + itemHeight)) < 10) {
+                            ui.helper.offset({ top: itemOffset.top + itemHeight - helperHeight });
+                            alignmentLine.css({
+                                top: itemOffset.top + itemHeight,
+                                left: 0,
+                                width: $(document).width(),
+                                height: 2,
+                                display: 'block'
+                            });
+                        }
+                    });
+                    
+                    // 高亮当前放置位置
+                    if (ui.placeholder && ui.placeholder.parent()) {
+                        highlightArea.css({
+                            left: ui.placeholder.parent().offset().left,
+                            top: ui.placeholder.parent().offset().top,
+                            width: ui.placeholder.parent().outerWidth(),
+                            height: ui.placeholder.parent().outerHeight(),
+                            display: 'block'
+                        });
+                    }
+                },
+
                 beforeStop: function(event, ui) {
                     that.dragging = false;
                     ui.item.removeClass('cms-is-dragging cms-draggable-stack');
                     that.ui.doc.off('keyup.cms.interrupt');
                     // Re-enable vertical scrolling after drag
                     that.ui.content[0].style.touchAction = 'pan-y';
-                },
+                    
+                    // 隐藏对齐线和高亮区域
+                    alignmentLine.hide();
+                    highlightArea.hide();
+                    
+                    // 移除高亮类
+                    $('.cms-draggables').removeClass('cms-droppable-highlight cms-droppable-active');
 
                 update: function(event, ui) {
                     // cancel if isAllowed returns false
@@ -1542,6 +1624,39 @@ class StructureBoard {
      */
     static _initializeGlobalHandlers() {
         placeholders = $('.cms-dragarea:not(.cms-clipboard-containers)');
+        StructureBoard._setupMutationObserver();
+    }
+
+    /**
+     * 添加 MutationObserver 监听 DOM 变化，自动更新拖拽功能
+     *
+     * @method _setupMutationObserver
+     * @static
+     * @private
+     */
+    static _setupMutationObserver() {
+        const targetNode = document.querySelector('.cms-structure');
+        if (!targetNode) return;
+
+        const config = {
+            childList: true,
+            subtree: true,
+            attributes: true
+        };
+
+        const callback = function(mutationsList) {
+            for (let mutation of mutationsList) {
+                if (mutation.type === 'childList' || mutation.type === 'attributes') {
+                    // 更新 sortables 并重新初始化拖拽
+                    StructureBoard.ui.sortables = $('.cms-draggables');
+                    StructureBoard._dragRefresh();
+                    break;
+                }
+            }
+        };
+
+        const observer = new MutationObserver(callback);
+        observer.observe(targetNode, config);
     }
 
     /**

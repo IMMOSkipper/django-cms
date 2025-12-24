@@ -3,6 +3,7 @@ import initHelpShortcuts from './modules/shortcuts';
 
 // jquery plugins
 import './modules/dropdown';
+import './modules/cms.drag-editor-enhancements';
 
 // CMS Core
 import { Helpers, KEYS } from './modules/cms.base';
